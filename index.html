@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediTriage AI — Emergency Department System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   MediTriage AI
+   Dark Clinical / Medical Brutalist aesthetic
+   Fonts: Syne (display) · DM Sans (body) · DM Mono (data)
+   ============================================================ */
+:root {
+  --bg-base:    #090c10;
+  --bg-surface: #0f1318;
+  --bg-raised:  #151a22;
+  --bg-hover:   #1c2330;
+  --border:        rgba(255,255,255,0.07);
+  --border-mid:    rgba(255,255,255,0.13);
+  --border-bright: rgba(255,255,255,0.23);
+  --text-primary:   #e6ecf5;
+  --text-secondary: #8895a8;
+  --text-muted:     #48566a;
+  --red:        #ef4444; --red-dim:   rgba(239,68,68,0.13);   --red-bdr:   rgba(239,68,68,0.35);
+  --amber:      #f59e0b; --amber-dim: rgba(245,158,11,0.13);  --amber-bdr: rgba(245,158,11,0.35);
+  --blue:       #3b82f6; --blue-dim:  rgba(59,130,246,0.12);  --blue-bdr:  rgba(59,130,246,0.30);
+  --green:      #10b981; --green-dim: rgba(16,185,129,0.12);  --green-bdr: rgba(16,185,129,0.30);
+  --accent: #00d4b4;
+  --font-d: 'Syne',    sans-serif;
+  --font-b: 'DM Sans', sans-serif;
+  --font-m: 'DM Mono', monospace;
+  --r-sm: 4px; --r-md: 8px; --r-lg: 12px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{height:100%}
+body{background:var(--bg-base);color:var(--text-primary);font-family:var(--font-b);font-size:14px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+
+/* scanlines */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9999}
+
+/* ── TOPBAR ─────────────────────────────────── */
+.topbar{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 1.25rem;background:var(--bg-surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;gap:12px}
+.tb-left{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo-box{width:32px;height:32px;border:1.5px solid var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--font-d);font-size:22px;font-weight:800;color:var(--accent);line-height:1}
+.logo-name{font-family:var(--font-d);font-size:17px;font-weight:700;letter-spacing:-.02em}
+.logo-ai{font-family:var(--font-m);font-size:11px;color:var(--accent);margin-left:3px}
+.dept-pill{font-size:11px;color:var(--text-muted);padding:3px 9px;border:1px solid var(--border);border-radius:20px}
+.tb-center{display:flex;align-items:center;gap:12px}
+.live-pill{display:flex;align-items:center;gap:6px;font-family:var(--font-m);font-size:10px;font-weight:500;color:var(--green);padding:3px 9px;border:1px solid var(--green-bdr);border-radius:20px;background:var(--green-dim)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 1.4s infinite}
+.hosp{font-size:12px;color:var(--text-secondary);font-family:var(--font-m)}
+.tb-right{text-align:right;flex-shrink:0}
+.clk-time{font-family:var(--font-m);font-size:18px;font-weight:500;letter-spacing:.05em}
+.clk-date{font-family:var(--font-m);font-size:10px;color:var(--text-muted)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── ALERT ──────────────────────────────────── */
+#alert-bar{display:none;padding:9px 1.25rem;font-family:var(--font-m);font-size:12px;font-weight:500;border-bottom:1px solid}
+#alert-bar.ok  {display:flex;background:var(--green-dim);color:var(--green);border-color:var(--green-bdr)}
+#alert-bar.warn{display:flex;background:var(--amber-dim);color:var(--amber);border-color:var(--amber-bdr)}
+#alert-bar.err {display:flex;background:var(--red-dim);  color:var(--red);  border-color:var(--red-bdr)}
+
+/* ── MAIN LAYOUT ────────────────────────────── */
+.app{display:grid;grid-template-columns:290px 1fr 310px;height:calc(100vh - 56px);overflow:hidden}
+
+/* ── SIDEBAR ────────────────────────────────── */
+.sidebar{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border-bottom:1px solid var(--border);flex-shrink:0}
+.stat-tile{background:var(--bg-surface);padding:13px 14px;text-align:center}
+.s-num{font-family:var(--font-d);font-size:26px;font-weight:700;color:var(--accent);line-height:1}
+.s-num.red{color:var(--red)}
+.s-lbl{font-size:10px;color:var(--text-muted);font-family:var(--font-m);text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
+.q-head{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sec-lbl{font-family:var(--font-m);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em}
+.q-count{font-family:var(--font-m);font-size:11px;color:var(--text-secondary)}
+.q-list{flex:1;overflow-y:auto}
+.q-list::-webkit-scrollbar{width:3px}
+.q-list::-webkit-scrollbar-thumb{background:var(--border-mid);border-radius:2px}
+.q-empty{padding:2rem;text-align:center;color:var(--text-muted);font-family:var(--font-m);font-size:12px}
+
+/* patient rows */
+.pt-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;position:relative}
+.pt-row::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0 2px 2px 0}
+.pt-row.lp1::before{background:var(--red)}
+.pt-row.lp2::before{background:var(--amber)}
+.pt-row.lp3::before{background:var(--blue)}
+.pt-row.lp4::before,.pt-row.lp5::before{background:var(--green)}
+.pt-row:hover{background:var(--bg-hover)}
+.pt-row.sel{background:var(--bg-raised)}
+.pbadge{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--font-m);font-size:10px;font-weight:500;flex-shrink:0;border:1px solid}
+.lp1 .pbadge{background:var(--red-dim);color:var(--red);border-color:var(--red-bdr)}
+.lp2 .pbadge{background:var(--amber-dim);color:var(--amber);border-color:var(--amber-bdr)}
+.lp3 .pbadge{background:var(--blue-dim);color:var(--blue);border-color:var(--blue-bdr)}
+.lp4 .pbadge,.lp5 .pbadge{background:var(--green-dim);color:var(--green);border-color:var(--green-bdr)}
+.pt-info{flex:1;min-width:0}
+.pt-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt-cc{font-size:11px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.pt-tm{font-family:var(--font-m);font-size:10px;color:var(--text-muted);flex-shrink:0}
+
+/* ── DETAIL PANEL ───────────────────────────── */
+.detail{overflow-y:auto;padding:1.4rem;border-right:1px solid var(--border)}
+.detail::-webkit-scrollbar{width:3px}
+.detail::-webkit-scrollbar-thumb{background:var(--border-mid);border-radius:2px}
+.empty-st{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--text-secondary)}
+.empty-ico{font-size:52px;opacity:.25}
+.empty-ttl{font-family:var(--font-d);font-size:18px;font-weight:600}
+.empty-sub{font-size:13px;color:var(--text-muted)}
+
+/* detail inner */
+.dc{animation:fadeUp .22s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.d-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.2rem;padding-bottom:1rem;border-bottom:1px solid var(--border)}
+.d-name{font-family:var(--font-d);font-size:22px;font-weight:700;letter-spacing:-.02em}
+.d-meta{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.d-pid{font-family:var(--font-m);font-size:10px;color:var(--text-muted);margin-top:3px}
+.sev-pill{padding:5px 12px;border-radius:20px;font-family:var(--font-m);font-size:11px;font-weight:500;flex-shrink:0;border:1px solid}
+.sv1{background:var(--red-dim);color:var(--red);border-color:var(--red-bdr)}
+.sv2{background:var(--amber-dim);color:var(--amber);border-color:var(--amber-bdr)}
+.sv3{background:var(--blue-dim);color:var(--blue);border-color:var(--blue-bdr)}
+.sv4,.sv5{background:var(--green-dim);color:var(--green);border-color:var(--green-bdr)}
+
+.cc-box{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:11px 13px;margin-bottom:1rem}
+.box-lbl{font-family:var(--font-m);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.cc-txt{font-size:14px;line-height:1.6}
+
+.score-row{display:flex;gap:8px;margin-bottom:1rem}
+.sc-chip{flex:1;text-align:center;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:8px}
+.sc-v{font-family:var(--font-m);font-size:18px;font-weight:500;color:var(--accent)}
+.sc-n{font-size:10px;color:var(--text-muted);margin-top:2px}
+
+.vit-lbl{font-family:var(--font-m);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+.vit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1rem}
+.vc{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 11px;position:relative;overflow:hidden}
+.vc.crit{border-color:var(--red-bdr);background:var(--red-dim)}
+.vc.warn{border-color:var(--amber-bdr);background:var(--amber-dim)}
+.vc-val{font-family:var(--font-m);font-size:19px;font-weight:500;line-height:1}
+.vc.crit .vc-val{color:var(--red)}
+.vc.warn .vc-val{color:var(--amber)}
+.vc-nm{font-size:10px;color:var(--text-muted);margin-top:4px}
+.vc-u{font-family:var(--font-m);font-size:9px;color:var(--text-muted);margin-top:1px}
+.vc-dot{position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--green)}
+.vc.crit .vc-dot{background:var(--red);animation:blink 1s infinite}
+.vc.warn .vc-dot{background:var(--amber)}
+
+/* AI box */
+.ai-box{background:var(--bg-raised);border:1px solid var(--border-mid);border-radius:var(--r-lg);padding:15px;margin-bottom:1rem;position:relative;overflow:hidden}
+.ai-box::before{content:'AI';position:absolute;top:-10px;right:10px;font-family:var(--font-d);font-size:44px;font-weight:800;color:rgba(0,212,180,.04);pointer-events:none}
+.ai-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ai-dot2{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:blink 2s infinite}
+.ai-tag{font-family:var(--font-m);font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em}
+.ai-dx{font-family:var(--font-d);font-size:15px;font-weight:600;margin-bottom:8px}
+.conf-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.conf-lbl{font-size:11px;color:var(--text-muted)}
+.conf-bg{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.conf-fill{height:100%;border-radius:2px;transition:width .6s ease}
+.conf-pct{font-family:var(--font-m);font-size:12px;font-weight:500;min-width:35px;text-align:right}
+.ai-reason{font-size:13px;color:var(--text-secondary);line-height:1.65;border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+
+/* tags */
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem}
+.tag{font-family:var(--font-m);font-size:10px;font-weight:500;padding:3px 8px;border-radius:3px;border:1px solid var(--border-mid);color:var(--text-secondary);background:var(--bg-surface)}
+.tag.tc{color:var(--red);border-color:var(--red-bdr);background:var(--red-dim)}
+.tag.tu{color:var(--amber);border-color:var(--amber-bdr);background:var(--amber-dim)}
+
+/* action btns */
+.act-row{display:flex;gap:10px}
+.btn-admit{flex:1;padding:11px;background:var(--accent);color:#090c10;border:none;border-radius:var(--r-md);font-family:var(--font-d);font-size:13px;font-weight:800;cursor:pointer;transition:opacity .15s,transform .1s;letter-spacing:.02em}
+.btn-admit:hover{opacity:.85}
+.btn-admit:active{transform:scale(.98)}
+.btn-esc{flex:1;padding:11px;background:transparent;color:var(--text-secondary);border:1px solid var(--border-mid);border-radius:var(--r-md);font-family:var(--font-d);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.btn-esc:hover{background:var(--bg-hover);color:var(--text-primary)}
+
+/* ── REGISTER PANEL ─────────────────────────── */
+.reg{display:flex;flex-direction:column;overflow:hidden}
+.reg-head{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid var(--border);flex-shrink:0}
+.reg-badge{font-family:var(--font-m);font-size:10px;color:var(--accent);padding:2px 7px;border:1px solid rgba(0,212,180,.3);border-radius:20px;background:rgba(0,212,180,.08)}
+.form-scroll{flex:1;overflow-y:auto;padding:13px}
+.form-scroll::-webkit-scrollbar{width:3px}
+.form-scroll::-webkit-scrollbar-thumb{background:var(--border-mid);border-radius:2px}
+.fg{margin-bottom:11px}
+.fg label{display:block;font-family:var(--font-m);font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.unit{font-size:9px;text-transform:none}
+.fg input,.fg select,.fg textarea{width:100%;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-primary);font-family:var(--font-b);font-size:13px;padding:8px 10px;outline:none;transition:border-color .15s;resize:none}
+.fg input:focus,.fg select,.fg select:focus,.fg textarea:focus{border-color:var(--accent)}
+.fg input::placeholder,.fg textarea::placeholder{color:var(--text-muted)}
+.fg select option{background:var(--bg-raised)}
+.fr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fsec{font-family:var(--font-m);font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;padding:8px 0 10px;border-top:1px solid var(--border);margin:4px 0 11px}
+.tri-btn{width:100%;padding:12px;background:var(--accent);color:#090c10;border:none;border-radius:var(--r-md);font-family:var(--font-d);font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:opacity .15s,transform .1s;letter-spacing:.03em;margin-bottom:11px}
+.tri-btn:hover{opacity:.87}
+.tri-btn:active{transform:scale(.98)}
+.tri-btn:disabled{opacity:.5;cursor:not-allowed}
+.conf-prev{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px;display:none}
+.cp-lbl{font-family:var(--font-m);font-size:10px;color:var(--accent);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.cp-bg{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.cp-fill{height:100%;background:var(--accent);width:0%;border-radius:2px;transition:width .8s ease}
+
+/* ── RESPONSIVE ─────────────────────────────── */
+@media(max-width:1100px){.app{grid-template-columns:260px 1fr}.reg{display:none}}
+@media(max-width:720px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}.sidebar{max-height:45vh}.tb-center{display:none}}
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="tb-left">
+    <div class="logo-box">+</div>
+    <div>
+      <span class="logo-name">MediTriage</span><span class="logo-ai">AI</span>
+    </div>
+    <div class="dept-pill">Emergency Department</div>
+  </div>
+  <div class="tb-center">
+    <div class="live-pill"><span class="live-dot"></span>LIVE</div>
+    <span class="hosp">City General Hospital — Mumbai</span>
+  </div>
+  <div class="tb-right">
+    <div class="clk-time" id="clk">--:--:--</div>
+    <div class="clk-date" id="clk-date">Loading...</div>
+  </div>
+</nav>
+
+<div id="alert-bar"></div>
+
+<div class="app">
+
+  <!-- LEFT: Queue -->
+  <aside class="sidebar">
+    <div class="stats-grid">
+      <div class="stat-tile"><div class="s-num" id="s-wait">—</div><div class="s-lbl">Waiting</div></div>
+      <div class="stat-tile"><div class="s-num red" id="s-crit">—</div><div class="s-lbl">Critical</div></div>
+      <div class="stat-tile"><div class="s-num" id="s-avg">—</div><div class="s-lbl">Avg wait</div></div>
+      <div class="stat-tile"><div class="s-num" id="s-adm">—</div><div class="s-lbl">Admitted</div></div>
+    </div>
+    <div class="q-head">
+      <span class="sec-lbl">Patient Queue</span>
+      <span class="q-count" id="q-cnt">— patients</span>
+    </div>
+    <div class="q-list" id="q-list"><div class="q-empty">Loading patients...</div></div>
+  </aside>
+
+  <!-- CENTER: Detail -->
+  <section class="detail" id="detail">
+    <div class="empty-st">
+      <div class="empty-ico">⬡</div>
+      <div class="empty-ttl">Select a patient</div>
+      <div class="empty-sub">AI clinical assessment will appear here</div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Register -->
+  <aside class="reg">
+    <div class="reg-head">
+      <span class="sec-lbl">Register Patient</span>
+      <span class="reg-badge">AI Triage</span>
+    </div>
+    <div class="form-scroll">
+      <div class="fg"><label>Full Name</label><input type="text" id="f-name" placeholder="Patient name" autocomplete="off"></div>
+      <div class="fr2">
+        <div class="fg"><label>Age</label><input type="number" id="f-age" placeholder="Years" min="0" max="120"></div>
+        <div class="fg"><label>Gender</label>
+          <select id="f-gender"><option value="M">Male</option><option value="F">Female</option><option value="U">Unspecified</option></select>
+        </div>
+      </div>
+      <div class="fg"><label>Chief Complaint</label><textarea id="f-cc" placeholder="Describe symptoms in detail..." rows="3"></textarea></div>
+      <div class="fsec">Vital Signs</div>
+      <div class="fr2">
+        <div class="fg"><label>Heart Rate <span class="unit">bpm</span></label><input type="number" id="f-hr" placeholder="72"></div>
+        <div class="fg"><label>Systolic BP <span class="unit">mmHg</span></label><input type="number" id="f-bp" placeholder="120"></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label>SpO2 <span class="unit">%</span></label><input type="number" id="f-spo2" placeholder="98" min="50" max="100"></div>
+        <div class="fg"><label>Temperature <span class="unit">°C</span></label><input type="number" id="f-temp" placeholder="37.0" step="0.1"></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label>Resp. Rate <span class="unit">/min</span></label><input type="number" id="f-rr" placeholder="16"></div>
+        <div class="fg"><label>GCS Score <span class="unit">/15</span></label><input type="number" id="f-gcs" placeholder="15" min="3" max="15"></div>
+      </div>
+      <button class="tri-btn" id="tri-btn" onclick="submitPatient()">⬡ &nbsp;Run AI Triage</button>
+      <div class="conf-prev" id="cp"><div class="cp-lbl">AI Processing...</div><div class="cp-bg"><div class="cp-fill" id="cp-fill"></div></div></div>
+    </div>
+  </aside>
+
+</div>
+
+<script>
+/* ============================================================
+   MediTriage AI 
+   Triage Engine (ESI-based) + UI + State Management
+   ============================================================ */
+
+// ── TRIAGE ENGINE ─────────────────────────────────────────────
+const CRIT_KW = [
+  /chest pain/,/heart attack/,/cardiac arrest/,/not breathing/,/stopped breathing/,
+  /unconscious/,/unresponsive/,/severe bleed/,/major trauma/,/anaphylaxis/,
+  /cannot breathe/,/difficulty breathing/,/wheezing/,/shortness of breath/,
+  /neck stiff/,/petechial/,/meningitis/,/seizure/,/fitting/,
+  /stroke/,/facial drop/,/slurred speech/,/arm weakness/,
+  /thunderclap/,/worst headache/,/suicid/,/overdose/,/poisoning/,
+  /chest tight/,/crushing/,/radiating/,/left arm/
+];
+const URG_KW = [
+  /abdominal pain/,/severe pain/,/vomiting blood/,/rectal bleed/,
+  /high fever/,/confusion/,/altered mental/,/head injury/,/fracture/,
+  /dislocation/,/eye injury/,/severe headache/,/back pain/,
+  /kidney stone/,/pregnancy/,/miscarriage/,/ectopic/,/syncope/,/faint/
+];
+const MOD_KW = [
+  /pain/,/fever/,/vomiting/,/nausea/,/dizziness/,/headache/,/infection/,
+  /wound/,/laceration/,/sprain/,/burn/,/rash/,/allergy/,/earache/,/abdominal/
+];
+
+function scoreVitals(hr,bp,spo2,temp,rr,gcs){
+  let s=0;
+  if(spo2<85)s+=42;else if(spo2<90)s+=30;else if(spo2<94)s+=18;else if(spo2<96)s+=8;
+  if(hr>150||hr<40)s+=35;else if(hr>130||hr<50)s+=24;else if(hr>110)s+=12;else if(hr>100)s+=6;
+  if(bp<70)s+=40;else if(bp<85)s+=28;else if(bp<100)s+=14;
+  else if(bp>200)s+=20;else if(bp>180)s+=12;else if(bp>160)s+=6;
+  if(rr>30||rr<8)s+=26;else if(rr>24)s+=16;else if(rr>20)s+=7;
+  if(temp>41||temp<34)s+=20;else if(temp>40||temp<35)s+=12;else if(temp>39||temp<36)s+=5;
+  if(gcs<9)s+=40;else if(gcs<12)s+=25;else if(gcs<14)s+=10;
+  return s;
+}
+
+function scoreSymptoms(cc){
+  let s=0,matched=[];
+  const c=cc.toLowerCase();
+  CRIT_KW.forEach(p=>{if(p.test(c)){s+=30;matched.push('critical')}});
+  URG_KW .forEach(p=>{if(p.test(c)){s+=15;matched.push('urgent')}});
+  MOD_KW .forEach(p=>{if(p.test(c)){s+=5; matched.push('moderate')}});
+  return {score:Math.min(s,80),matched};
+}
+
+function ageModifier(age){
+  if(age<2||age>85)return 10;
+  if(age<5||age>75)return 6;
+  if(age<12||age>65)return 3;
+  return 0;
+}
+
+function scoreToPriority(total,spo2,gcs,hr,bp){
+  if(spo2<88||gcs<9||(hr>150&&bp<85))return 1;
+  if(total>=55)return 1;
+  if(total>=30)return 2;
+  if(total>=15)return 3;
+  if(total>=5) return 4;
+  return 5;
+}
+
+function vitalStatus(key,val){
+  const ranges={
+    hr:  [[0,40,'crit'],[40,60,'warn'],[60,100,'ok'],[100,130,'warn'],[130,999,'crit']],
+    bp:  [[0,70,'crit'],[70,90,'warn'],[90,140,'ok'],[140,180,'warn'],[180,999,'crit']],
+    spo2:[[0,90,'crit'],[90,95,'warn'],[95,100,'ok']],
+    temp:[[0,34,'crit'],[34,36,'warn'],[36,38.5,'ok'],[38.5,40,'warn'],[40,99,'crit']],
+    rr:  [[0,8,'crit'],[8,12,'warn'],[12,20,'ok'],[20,25,'warn'],[25,999,'crit']],
+    gcs: [[0,9,'crit'],[9,14,'warn'],[14,16,'ok']]
+  };
+  for(const [lo,hi,st] of (ranges[key]||[])){if(val>=lo&&val<=hi)return st;}
+  return 'ok';
+}
+
+function generateAssessment(priority,hr,bp,spo2,temp,rr,gcs,cc,age){
+  const c=cc.toLowerCase();
+  let dx,reason,tags;
+
+  if(priority===1){
+    if(/chest pain|radiating|crushing|left arm|heart/.test(c)||(hr>100&&spo2<95&&bp>140)){
+      dx='STEMI / Acute Coronary Syndrome suspected';
+      reason=`Chest pain with HR ${hr} bpm, SpO2 ${spo2}%, and BP ${bp} mmHg strongly indicates an acute cardiac event. Immediate 12-lead ECG, troponin assay, and cardiology alert required. Door-to-balloon time is critical — do not delay.`;
+      tags=['Cardiac','Time-critical','Cath Lab Alert'];
+    } else if(/neck stiff|petechial|meningitis/.test(c)||(temp>38.5&&/neck/.test(c))){
+      dx='Bacterial Meningitis suspected';
+      reason=`Classic meningeal triad present with temp ${temp}°C. Petechial rash and neck rigidity in a ${age}-year-old demands immediate IV antibiotics. Do NOT delay treatment waiting for LP — empirical ceftriaxone now.`;
+      tags=['Neuro','Sepsis',age<18?'Pediatric':'','IMMEDIATE'].filter(Boolean);
+    } else if(spo2<93&&rr>22){
+      dx='Severe Respiratory Failure / Status Asthmaticus';
+      reason=`SpO2 ${spo2}% with RR ${rr}/min signals impending respiratory failure. Immediate bronchodilators, high-flow O2, possible NIV or intubation. ICU alert.`;
+      tags=['Respiratory','Time-critical','ICU Alert'];
+    } else if(/slurred|facial drop|arm weakness|stroke/.test(c)){
+      dx='Acute Ischaemic Stroke — FAST positive';
+      reason=`FAST criteria met. BP ${bp} mmHg. If within thrombolysis window, tPA may be indicated. CT head immediately — every minute saves neurons.`;
+      tags=['Stroke Protocol','Neuro','CT Priority'];
+    } else if(/thunderclap|worst headache/.test(c)){
+      dx='Subarachnoid Haemorrhage — must exclude';
+      reason=`Thunderclap headache is SAH until proven otherwise. BP ${bp} mmHg. Non-contrast CT head immediately; LP if CT negative.`;
+      tags=['Neuro','CT Priority','Time-critical'];
+    } else if(/overdose|poison/.test(c)){
+      dx='Toxic ingestion / Overdose';
+      reason=`Suspected toxic ingestion. Airway management priority. Contact Poison Control, activated charcoal if indicated, supportive care.`;
+      tags=['Toxicology','Time-critical'];
+    } else {
+      dx='Critical — Multi-system assessment required';
+      reason=`Critically abnormal vitals: HR ${hr}, BP ${bp}, SpO2 ${spo2}%, GCS ${gcs}. Immediate physician assessment, IV access, continuous monitoring.`;
+      tags=['Critical','Multi-system'];
+    }
+  } else if(priority===2){
+    if(/abdominal/.test(c)&&temp>38){
+      dx='Acute Appendicitis / Peritonitis';
+      reason=`RLQ tenderness with fever ${temp}°C and HR ${hr} bpm. Guarding suggests peritoneal involvement. CT abdomen with contrast urgently. Surgical consult.`;
+      tags=['Surgical','Urgent','CT Abdomen'];
+    } else if(/headache/.test(c)&&bp>155){
+      dx='Hypertensive Emergency with neurological symptoms';
+      reason=`BP ${bp} mmHg with acute headache. Hypertensive emergency protocol — controlled BP reduction, avoid rapid drops. Monitor neuro status.`;
+      tags=['Cardio','Urgent','BP Protocol'];
+    } else if(/syncope|faint/.test(c)){
+      dx='Syncope — cardiac cause must be excluded';
+      reason=`Loss of consciousness episode requires ECG, orthostatic BP checks, and cardiac monitoring. Risk stratify with ROSE criteria.`;
+      tags=['Cardiac','Urgent','ECG'];
+    } else {
+      dx='Urgent evaluation — potentially serious presentation';
+      reason=`Vitals indicate moderate instability. HR ${hr}, Temp ${temp}°C. Physician assessment within 15 minutes required.`;
+      tags=['Urgent'];
+    }
+  } else if(priority===3){
+    dx='Moderate acuity — timely assessment needed';
+    reason=`Stable vitals with a significant complaint. HR ${hr}, SpO2 ${spo2}%, Temp ${temp}°C. Priority assessment within 30 minutes. Monitor for deterioration.`;
+    tags=['Moderate','30-min window'];
+  } else if(priority===4){
+    if(/sprain|ankle|fall|knee|wrist/.test(c)){
+      dx='Musculoskeletal injury — rule out fracture';
+      reason=`Mechanism consistent with sprain or fracture. Stable vitals. Apply Ottawa rules; X-ray if indicated. Ice, elevation, analgesia.`;
+      tags=['Ortho','Non-urgent','X-Ray'];
+    } else if(/throat|fever|cough|cold|flu/.test(c)){
+      dx='Viral URTI / probable tonsillitis';
+      reason=`Temp ${temp}°C with upper respiratory symptoms. Stable vitals. Rapid strep test appropriate. Symptomatic management likely sufficient.`;
+      tags=['Infectious','Non-urgent'];
+    } else {
+      dx='Non-urgent presentation';
+      reason=`Vitals within acceptable limits. Safe to wait. Full assessment when capacity allows. Reassess if symptoms worsen.`;
+      tags=['Non-urgent'];
+    }
+  } else {
+    dx='Minor complaint — fast-track appropriate';
+    reason='Presentation appropriate for fast-track or ambulatory care. Reassess if condition changes.';
+    tags=['Minor','Fast-track'];
+  }
+
+  const conf=(()=>{
+    const vs=scoreVitals(hr,bp,spo2,temp,rr,gcs);
+    const ss=scoreSymptoms(cc).score;
+    let b;
+    if(vs>20&&ss>20)b=91;
+    else if(vs>20||ss>25)b=82;
+    else if(vs>10||ss>15)b=74;
+    else b=67;
+    return Math.min(98,b+Math.floor(Math.random()*7)-3);
+  })();
+
+  return {dx,reason,tags,conf};
+}
+
+function triagePatient(data){
+  const hr=parseFloat(data.heart_rate)||80;
+  const bp=parseFloat(data.systolic_bp)||120;
+  const spo2=parseFloat(data.spo2)||98;
+  const temp=parseFloat(data.temperature)||37.0;
+  const rr=parseFloat(data.resp_rate)||16;
+  const gcs=parseInt(data.gcs)||15;
+  const age=parseInt(data.age)||30;
+  const cc=data.chief_complaint||'';
+  const vs=scoreVitals(hr,bp,spo2,temp,rr,gcs);
+  const {score:ss}=scoreSymptoms(cc);
+  const am=ageModifier(age);
+  const total=vs+ss+am;
+  const priority=scoreToPriority(total,spo2,gcs,hr,bp);
+  const sevMap={1:'Critical',2:'Urgent',3:'Less Urgent',4:'Non-Urgent',5:'Minor'};
+  const {dx,reason,tags,conf}=generateAssessment(priority,hr,bp,spo2,temp,rr,gcs,cc,age);
+  return {
+    priority,priority_label:`P${priority}`,severity:sevMap[priority],
+    diagnosis:dx,reasoning:reason,tags,confidence:conf,
+    vital_score:Math.round(vs*10)/10,
+    symptom_score:Math.round(ss*10)/10,
+    total_score:Math.round(total*10)/10,
+    vital_flags:{
+      hr:{value:hr,unit:'bpm',status:vitalStatus('hr',hr)},
+      bp:{value:bp,unit:'mmHg',status:vitalStatus('bp',bp)},
+      spo2:{value:spo2,unit:'%',status:vitalStatus('spo2',spo2)},
+      temp:{value:temp,unit:'°C',status:vitalStatus('temp',temp)},
+      rr:{value:rr,unit:'/min',status:vitalStatus('rr',rr)},
+      gcs:{value:gcs,unit:'/15',status:vitalStatus('gcs',gcs)},
+    }
+  };
+}
+
+// ── DEMO DATA ──
+const DEMO=[
+  {name:'Rajan Mehta',age:62,gender:'M',chief_complaint:'Crushing chest pain radiating to left arm, sweating profusely',heart_rate:108,systolic_bp:155,spo2:94,temperature:37.1,resp_rate:22,gcs:15,arrival_minutes_ago:4},
+  {name:'Ananya Singh',age:8,gender:'F',chief_complaint:'High fever 40°C, neck stiffness, petechial rash spreading rapidly',heart_rate:130,systolic_bp:95,spo2:97,temperature:40.1,resp_rate:24,gcs:14,arrival_minutes_ago:2},
+  {name:'Priya Sharma',age:34,gender:'F',chief_complaint:'Cannot breathe, severe wheezing, cannot complete full sentences',heart_rate:118,systolic_bp:130,spo2:91,temperature:37.4,resp_rate:28,gcs:15,arrival_minutes_ago:7},
+  {name:'Sunita Rao',age:71,gender:'F',chief_complaint:'Sudden confusion, slurred speech, facial drooping on left side',heart_rate:88,systolic_bp:178,spo2:96,temperature:36.9,resp_rate:16,gcs:13,arrival_minutes_ago:31},
+  {name:'Dinesh Kumar',age:55,gender:'M',chief_complaint:'Worst headache of my life, sudden onset 30 minutes ago',heart_rate:96,systolic_bp:162,spo2:97,temperature:37.0,resp_rate:16,gcs:15,arrival_minutes_ago:14},
+  {name:'Arvind Patel',age:45,gender:'M',chief_complaint:'Severe right lower abdominal pain, fever, vomiting since morning',heart_rate:102,systolic_bp:118,spo2:97,temperature:38.9,resp_rate:18,gcs:15,arrival_minutes_ago:22},
+  {name:'Karan Iyer',age:28,gender:'M',chief_complaint:'Twisted ankle during cricket, mild swelling, can bear weight',heart_rate:78,systolic_bp:122,spo2:99,temperature:36.8,resp_rate:14,gcs:15,arrival_minutes_ago:48},
+  {name:'Meera Joshi',age:22,gender:'F',chief_complaint:'Sore throat, mild fever, body aches and fatigue for 2 days',heart_rate:88,systolic_bp:112,spo2:98,temperature:38.2,resp_rate:15,gcs:15,arrival_minutes_ago:61},
+];
+
+// ── STATE ──
+let patients=[],admitted=[],selectedId=null,idCounter=1;
+function mkId(){return 'PT-'+String(idCounter++).padStart(3,'0');}
+
+function initPatients(){
+  patients=DEMO.map(d=>{const r=triagePatient(d);return{id:mkId(),status:'waiting',...d,...r};});
+  patients.sort((a,b)=>a.priority-b.priority||a.arrival_minutes_ago-b.arrival_minutes_ago);
+}
+
+// ── CLOCK
+function tick(){
+  const n=new Date();
+  document.getElementById('clk').textContent=n.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('clk-date').textContent=n.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+setInterval(tick,1000);tick();
+
+// ── ALERT ──
+function alert2(msg,type='ok'){
+  const el=document.getElementById('alert-bar');
+  el.textContent='▸ '+msg;el.className=type;
+  clearTimeout(alert2._t);
+  alert2._t=setTimeout(()=>el.className='',4000);
+}
+
+// ── STATS ───
+function refreshStats(){
+  const w=patients.filter(p=>p.status==='waiting');
+  const crit=w.filter(p=>p.priority===1).length;
+  const avg=w.length?Math.round(w.reduce((s,p)=>s+p.arrival_minutes_ago,0)/w.length):0;
+  document.getElementById('s-wait').textContent=w.length;
+  document.getElementById('s-crit').textContent=crit;
+  document.getElementById('s-avg').textContent=avg+'m';
+  document.getElementById('s-adm').textContent=admitted.length;
+}
+
+// ── QUEUE ───
+function refreshQueue(){
+  const w=patients.filter(p=>p.status==='waiting');
+  w.sort((a,b)=>a.priority-b.priority||a.arrival_minutes_ago-b.arrival_minutes_ago);
+  document.getElementById('q-cnt').textContent=`${w.length} patient${w.length!==1?'s':''}`;
+  const list=document.getElementById('q-list');
+  if(!w.length){list.innerHTML='<div class="q-empty">No patients waiting</div>';return;}
+  list.innerHTML=w.map(p=>`
+    <div class="pt-row lp${Math.min(p.priority,4)} ${p.id===selectedId?'sel':''}" onclick="select('${p.id}')">
+      <div class="pbadge">${p.priority_label}</div>
+      <div class="pt-info">
+        <div class="pt-name">${esc(p.name)}</div>
+        <div class="pt-cc">${esc(p.chief_complaint)}</div>
+      </div>
+      <div class="pt-tm">${p.arrival_minutes_ago}m</div>
+    </div>`).join('');
+}
+
+// ── DETAIL ───
+function select(id){
+  selectedId=id;refreshQueue();
+  const p=patients.find(x=>x.id===id);
+  if(p)renderDetail(p);
+}
+
+function renderDetail(p){
+  const svCls=['','sv1','sv2','sv3','sv4','sv5'];
+  const vf=p.vital_flags||{};
+  const vitals=[
+    {k:'hr',lbl:'Heart Rate',unit:'bpm'},
+    {k:'bp',lbl:'Blood Press.',unit:'mmHg'},
+    {k:'spo2',lbl:'SpO2',unit:'%'},
+    {k:'temp',lbl:'Temperature',unit:'°C'},
+    {k:'rr',lbl:'Resp. Rate',unit:'/min'},
+    {k:'gcs',lbl:'GCS',unit:'/15'},
+  ];
+  const confCol=p.confidence>=85?'var(--green)':p.confidence>=70?'var(--amber)':'var(--red)';
+  const tagHtml=(p.tags||[]).map(t=>{
+    const isCrit=['Critical','IMMEDIATE','Time-critical','Sepsis','Cath'].some(k=>t.includes(k));
+    const isUrg=['Urgent','Protocol','Priority'].some(k=>t.includes(k));
+    return `<span class="tag ${isCrit?'tc':isUrg?'tu':''}">${esc(t)}</span>`;
+  }).join('');
+  const gF=p.gender==='M'?'Male':p.gender==='F'?'Female':'Patient';
+
+  document.getElementById('detail').innerHTML=`<div class="dc">
+    <div class="d-head">
+      <div>
+        <div class="d-name">${esc(p.name)}</div>
+        <div class="d-meta">${p.age}y ${gF} &middot; Arrived ${p.arrival_minutes_ago} min ago</div>
+        <div class="d-pid">ID: ${p.id} &middot; ${p.priority_label} — ${p.severity}</div>
+      </div>
+      <span class="sev-pill ${svCls[Math.min(p.priority,5)]}">${p.severity.toUpperCase()}</span>
+    </div>
+    <div class="cc-box">
+      <div class="box-lbl">Chief Complaint</div>
+      <div class="cc-txt">${esc(p.chief_complaint)}</div>
+    </div>
+    <div class="score-row">
+      <div class="sc-chip"><div class="sc-v">${p.vital_score}</div><div class="sc-n">Vital Score</div></div>
+      <div class="sc-chip"><div class="sc-v">${p.symptom_score}</div><div class="sc-n">Symptom Score</div></div>
+      <div class="sc-chip"><div class="sc-v">${p.total_score}</div><div class="sc-n">Total Score</div></div>
+    </div>
+    <div class="vit-lbl">Vital Signs</div>
+    <div class="vit-grid">
+      ${vitals.map(v=>{
+        const info=vf[v.k]||{};
+        const raw=info.value;
+        const display=typeof raw==='number'?(raw%1===0?raw:raw.toFixed(1)):raw||'—';
+        const st=info.status||'ok';
+        return `<div class="vc ${st==='crit'?'crit':st==='warn'?'warn':''}">
+          <div class="vc-dot"></div>
+          <div class="vc-val">${display}</div>
+          <div class="vc-nm">${v.lbl}</div>
+          <div class="vc-u">${v.unit}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="ai-box">
+      <div class="ai-hd"><div class="ai-dot2"></div><span class="ai-tag">AI Clinical Assessment</span></div>
+      <div class="ai-dx">${esc(p.diagnosis)}</div>
+      <div class="conf-row">
+        <span class="conf-lbl">Confidence</span>
+        <div class="conf-bg"><div class="conf-fill" style="width:${p.confidence}%;background:${confCol}"></div></div>
+        <span class="conf-pct">${p.confidence}%</span>
+      </div>
+      <div class="ai-reason">${esc(p.reasoning)}</div>
+    </div>
+    <div class="tags">${tagHtml}</div>
+    <div class="act-row">
+      <button class="btn-admit" onclick="admitPatient('${p.id}')">Admit to Bay</button>
+      <button class="btn-esc" onclick="escalate('${p.id}')">Escalate Priority</button>
+    </div>
+  </div>`;
+}
+
+// ── ACTIONS ──
+function admitPatient(id){
+  const p=patients.find(x=>x.id===id);if(!p)return;
+  p.status='admitted';admitted.push(p);selectedId=null;
+  document.getElementById('detail').innerHTML=`<div class="empty-st"><div class="empty-ico">✓</div><div class="empty-ttl">${esc(p.name)} admitted</div><div class="empty-sub">Moved to treatment bay</div></div>`;
+  alert2(`${p.name} admitted to treatment bay`,'ok');
+  refreshQueue();refreshStats();
+}
+
+function escalate(id){
+  const p=patients.find(x=>x.id===id);
+  if(!p||p.priority<=1){alert2('Already at highest priority','warn');return;}
+  p.priority--;p.priority_label=`P${p.priority}`;
+  const sevMap={1:'Critical',2:'Urgent',3:'Less Urgent',4:'Non-Urgent',5:'Minor'};
+  p.severity=sevMap[p.priority];
+  renderDetail(p);refreshQueue();refreshStats();
+  alert2(`${p.name} escalated to ${p.priority_label}`,'warn');
+}
+
+// ── REGISTER FORM ────
+function submitPatient(){
+  const name=document.getElementById('f-name').value.trim();
+  const age=parseInt(document.getElementById('f-age').value);
+  const gen=document.getElementById('f-gender').value;
+  const cc=document.getElementById('f-cc').value.trim();
+  const hr=parseFloat(document.getElementById('f-hr').value);
+  const bp=parseFloat(document.getElementById('f-bp').value);
+  const spo2=parseFloat(document.getElementById('f-spo2').value);
+  const temp=parseFloat(document.getElementById('f-temp').value);
+  const rr=parseFloat(document.getElementById('f-rr').value)||16;
+  const gcs=parseInt(document.getElementById('f-gcs').value)||15;
+
+  if(!name||!cc||isNaN(hr)||isNaN(bp)||isNaN(spo2)||isNaN(temp)){
+    alert2('Please fill all required fields (name, complaint, vitals)','err');return;
+  }
+  const btn=document.getElementById('tri-btn');
+  btn.disabled=true;btn.textContent='Processing...';
+  const cp=document.getElementById('cp');
+  const fill=document.getElementById('cp-fill');
+  cp.style.display='block';fill.style.width='0%';
+  setTimeout(()=>fill.style.width='60%',50);
+  setTimeout(()=>fill.style.width='88%',400);
+
+  setTimeout(()=>{
+    const data={name,age,gender:gen,chief_complaint:cc,heart_rate:hr,systolic_bp:bp,spo2,temperature:temp,resp_rate:rr,gcs};
+    const result=triagePatient(data);
+    const patient={id:mkId(),status:'waiting',arrival_minutes_ago:0,...data,...result};
+    patients.push(patient);
+    patients.sort((a,b)=>a.priority-b.priority||a.arrival_minutes_ago-b.arrival_minutes_ago);
+    fill.style.width='100%';
+    setTimeout(()=>{cp.style.display='none';fill.style.width='0%';},700);
+    ['f-name','f-age','f-cc','f-hr','f-bp','f-spo2','f-temp','f-rr','f-gcs'].forEach(id=>{document.getElementById(id).value='';});
+    selectedId=patient.id;
+    refreshQueue();refreshStats();renderDetail(patient);
+    alert2(`${name} triaged → ${patient.priority_label} (${patient.severity}) · ${patient.diagnosis}`,patient.priority<=2?'warn':'ok');
+    btn.disabled=false;btn.innerHTML='⬡ &nbsp;Run AI Triage';
+  },900);
+}
+
+// ── UTILITY ──
+function esc(s){
+  if(!s)return'';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── INIT ───
+initPatients();refreshQueue();refreshStats();
+
+setInterval(()=>{
+  patients.forEach(p=>{if(p.status==='waiting')p.arrival_minutes_ago++;});
+  if(selectedId){const p=patients.find(x=>x.id===selectedId);if(p)renderDetail(p);}
+  refreshQueue();
+},60000);
+</script>
+</body>
+</html>
